@@ -22,11 +22,20 @@ class ApiClient {
       },
     });
 
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data?.error?.message || "An unexpected error occurred");
+    const rawText = await response.text();
+    let data: any = null;
+    if (rawText.trim()) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
     }
-    return data;
+
+    if (!response.ok) {
+      throw new Error(data?.error?.message || data?.message || `Request failed with status ${response.status}`);
+    }
+    return data as T;
   }
 
   public get<T>(endpoint: string): Promise<T> {
@@ -36,21 +45,21 @@ class ApiClient {
   public post<T>(endpoint: string, body?: any): Promise<T> {
     return this.request<T>(endpoint, {
       method: "POST",
-      body: body ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   }
 
   public put<T>(endpoint: string, body?: any): Promise<T> {
     return this.request<T>(endpoint, {
       method: "PUT",
-      body: body ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   }
 
   public patch<T>(endpoint: string, body?: any): Promise<T> {
     return this.request<T>(endpoint, {
       method: "PATCH",
-      body: body ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   }
 
