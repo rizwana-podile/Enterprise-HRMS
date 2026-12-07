@@ -58,6 +58,30 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
     return;
   }
 
+  // Malformed JSON request body
+  if (err instanceof SyntaxError && (err as any).status === 400 && "body" in err) {
+    res.status(400).json({
+      success: false,
+      error: {
+        message: "Invalid JSON payload in request body",
+        statusCode: 400,
+      },
+    });
+    return;
+  }
+
+  // Mongoose CastError (invalid ObjectId)
+  if (err.name === "CastError") {
+    res.status(404).json({
+      success: false,
+      error: {
+        message: `Resource not found with id: ${err.value}`,
+        statusCode: 404,
+      },
+    });
+    return;
+  }
+
   // Mongoose duplicate key error
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern || {})[0] || "field";
