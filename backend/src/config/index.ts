@@ -1,5 +1,23 @@
 ﻿import dotenv from "dotenv";
 import path from "path";
+import crypto from "crypto";
+
+let devJwtSecret: string | null = null;
+let devRefreshSecret: string | null = null;
+
+function resolveSecret(key: "JWT_SECRET" | "JWT_REFRESH_SECRET", kind: "access" | "refresh"): string {
+  const configured = process.env[key]?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(`${key} environment variable must be set in production.`);
+  }
+  if (kind === "access") {
+    if (!devJwtSecret) devJwtSecret = crypto.randomBytes(32).toString("hex");
+    return devJwtSecret;
+  }
+  if (!devRefreshSecret) devRefreshSecret = crypto.randomBytes(32).toString("hex");
+  return devRefreshSecret;
+}
 
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
@@ -10,9 +28,13 @@ export const Config = {
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/enterprise_hrms",
   jwt: {
-    secret: process.env.JWT_SECRET || "enterprise_hrms_super_secure_jwt_secret_key_2026",
+    get secret() {
+      return resolveSecret("JWT_SECRET", "access");
+    },
     expiresIn: process.env.JWT_EXPIRES_IN || "15m",
-    refreshSecret: process.env.JWT_REFRESH_SECRET || "enterprise_hrms_super_secure_refresh_secret_key_2026",
+    get refreshSecret() {
+      return resolveSecret("JWT_REFRESH_SECRET", "refresh");
+    },
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
   },
   bcrypt: {
