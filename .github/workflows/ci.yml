@@ -1,0 +1,35 @@
+name: Enterprise HRMS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/enterprise_hrms
+      JWT_SECRET: ci-test-access-secret-key
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Typecheck backend and frontend
+        run: npm run lint
+      - name: Build workspaces
+        run: npm run build
+      - name: Seed database and run backend tests
+        run: |
+          npm run seed
+          npm test
