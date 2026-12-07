@@ -11,17 +11,26 @@ export class AuthService {
     role: UserRole;
     organizationId?: string;
     employeeId?: string;
-  }): Promise<{ user: IUser; accessToken: string; refreshToken: string }> {
-    const existing = await User.findOne({ email: data.email.toLowerCase() });
+  }): Promise<{ user: { id: any; email: string; role: UserRole; status: string }; accessToken: string; refreshToken: string }> {
+    if (typeof data.email !== "string" || !data.email.trim()) {
+      throw ApiError.badRequest("Valid email is required");
+    }
+    if (typeof data.password !== "string" || data.password.length < 8) {
+      throw ApiError.badRequest("Password must be at least 8 characters");
+    }
+
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       throw ApiError.conflict("User with this email already exists");
     }
 
+    const safeRole = data.role === UserRole.CANDIDATE ? UserRole.CANDIDATE : UserRole.EMPLOYEE;
     const passwordHash = await hashPassword(data.password);
     const user = await User.create({
-      email: data.email.toLowerCase(),
+      email: normalizedEmail,
       passwordHash,
-      role: data.role,
+      role: safeRole,
       organizationId: data.organizationId,
       employeeId: data.employeeId,
       status: "ACTIVE",
@@ -38,7 +47,16 @@ export class AuthService {
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
 
-    return { user, accessToken, refreshToken };
+    return {
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+      },
+      accessToken,
+      refreshToken,
+    };
   }
 
   public static async login(
@@ -47,7 +65,10 @@ export class AuthService {
     ipAddress?: string,
     userAgent?: string
   ): Promise<{ user: any; accessToken: string; refreshToken: string; employee?: any; organization?: any }> {
-    const user = await User.findOne({ email: email.toLowerCase() });
+    if (typeof email !== "string" || typeof pass !== "string") {
+      throw ApiError.badRequest("Email and password must be strings");
+    }
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
     if (!user) {
       throw ApiError.unauthorized("Invalid email or password");
     }
@@ -153,6 +174,9 @@ export class AuthService {
   }
 
   public static async changePassword(userId: string, currentPass: string, newPass: string): Promise<void> {
+    if (typeof newPass !== "string" || newPass.length < 8) {
+      throw ApiError.badRequest("New password must be at least 8 characters");
+    }
     const user = await User.findById(userId);
     if (!user) throw ApiError.notFound("User not found");
 
