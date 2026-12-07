@@ -38,16 +38,31 @@ import uploadRoutes from "./routes/upload.routes.js";
 
 const app: Application = express();
 
+export function isAllowedCorsOrigin(origin?: string): boolean {
+  if (!origin) return true;
+  if (Config.corsOrigins.includes(origin)) return true;
+  if (Config.nodeEnv !== "production") {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 // Security & Middlewares
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow all local development origins or no origin (curl/mobile/tools)
-      if (!origin || origin.includes("localhost") || origin.includes("127.0.0.1")) {
+      if (isAllowedCorsOrigin(origin)) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(new Error("Origin not allowed by CORS policy"));
       }
     },
     credentials: true,
