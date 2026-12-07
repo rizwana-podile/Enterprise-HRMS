@@ -43,8 +43,20 @@ export class LeaveService {
     reason: string;
     attachmentUrl?: string;
   }): Promise<ILeaveRequest> {
+    if (!data.employeeId || !data.leaveTypeId) {
+      throw ApiError.badRequest("employeeId and leaveTypeId are required");
+    }
+    if (typeof data.reason !== "string" || !data.reason.trim()) {
+      throw ApiError.badRequest("Leave reason is required");
+    }
     const start = new Date(data.startDate);
     const end = new Date(data.endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      throw ApiError.badRequest("Valid startDate and endDate are required");
+    }
+    if (end.getTime() < start.getTime()) {
+      throw ApiError.badRequest("endDate cannot be earlier than startDate");
+    }
     const totalDays = data.totalDays && data.totalDays > 0
       ? data.totalDays
       : Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1);
@@ -116,6 +128,9 @@ export class LeaveService {
   public static async approveByHr(leaveId: string, hrId: string, comment?: string): Promise<ILeaveRequest> {
     const leave = await LeaveRequest.findById(leaveId);
     if (!leave) throw ApiError.notFound("Leave request not found");
+    if (!["PENDING", "MANAGER_APPROVED"].includes(leave.status)) {
+      throw ApiError.badRequest(`Cannot approve leave request from status '${leave.status}'`);
+    }
 
     leave.status = "APPROVED";
     leave.hrId = hrId as any;
@@ -143,6 +158,9 @@ export class LeaveService {
   public static async reject(leaveId: string, reviewerId: string, isHr: boolean, comment?: string): Promise<ILeaveRequest> {
     const leave = await LeaveRequest.findById(leaveId);
     if (!leave) throw ApiError.notFound("Leave request not found");
+    if (!["PENDING", "MANAGER_APPROVED"].includes(leave.status)) {
+      throw ApiError.badRequest(`Cannot reject leave request from status '${leave.status}'`);
+    }
 
     leave.status = "REJECTED";
     if (isHr) {
