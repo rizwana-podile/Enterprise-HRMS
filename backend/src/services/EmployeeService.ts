@@ -5,6 +5,10 @@ import { hashPassword } from "../utils/password.js";
 import { UserRole } from "../config/index.js";
 import { LeaveService } from "./LeaveService.js";
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export class EmployeeService {
   public static async getAll(
     orgId: string,
@@ -23,8 +27,8 @@ export class EmployeeService {
     if (filters.employmentStatus) query.employmentStatus = filters.employmentStatus;
     if (filters.employmentType) query.employmentType = filters.employmentType;
 
-    if (filters.search) {
-      const regex = new RegExp(filters.search, "i");
+    if (filters.search && filters.search.trim()) {
+      const regex = new RegExp(escapeRegex(filters.search.trim()), "i");
       query.$or = [
         { firstName: regex },
         { lastName: regex },
@@ -33,8 +37,10 @@ export class EmployeeService {
       ];
     }
 
-    const page = Math.max(1, filters.page || 1);
-    const limit = Math.max(1, Math.min(100, filters.limit || 20));
+    const rawPage = Number(filters.page);
+    const rawLimit = Number(filters.limit);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(100, Math.floor(rawLimit)) : 20;
     const skip = (page - 1) * limit;
 
     const [employees, total] = await Promise.all([
@@ -63,6 +69,9 @@ export class EmployeeService {
   }
 
   public static async create(data: Partial<IEmployee>): Promise<IEmployee> {
+    if (!data.firstName || !data.lastName || typeof data.email !== "string" || !data.email.trim()) {
+      throw ApiError.badRequest("firstName, lastName, and valid email are required");
+    }
     if (!data.organizationId) {
       const firstOrg = await Organization.findOne();
       if (firstOrg) data.organizationId = firstOrg._id;
