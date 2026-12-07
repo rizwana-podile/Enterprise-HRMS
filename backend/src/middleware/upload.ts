@@ -4,6 +4,18 @@ import fs from "fs";
 import { Config } from "../config/index.js";
 import { ApiError } from "./errorHandler.js";
 
+export const ALLOWED_UPLOAD_EXTENSIONS = [".jpg", ".jpeg", ".png", ".pdf", ".docx", ".doc", ".xlsx", ".csv", ".zip"];
+
+export function sanitizeUploadFieldname(fieldname: string): string {
+  const cleaned = String(fieldname || "file").replace(/[^a-zA-Z0-9_-]/g, "");
+  return cleaned || "file";
+}
+
+export function isAllowedUploadExtension(filename: string): boolean {
+  const ext = path.extname(String(filename || "")).toLowerCase();
+  return ALLOWED_UPLOAD_EXTENSIONS.includes(ext);
+}
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     let subfolder = "documents";
@@ -17,19 +29,19 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
+    const safeField = sanitizeUploadFieldname(file.fieldname);
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
+    cb(null, `${safeField}-${uniqueSuffix}${ext}`);
   },
 });
 
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-  const allowedExtensions = [".jpg", ".jpeg", ".png", ".pdf", ".docx", ".doc", ".xlsx", ".csv", ".zip"];
   const ext = path.extname(file.originalname).toLowerCase();
 
-  if (allowedExtensions.includes(ext)) {
+  if (isAllowedUploadExtension(file.originalname)) {
     cb(null, true);
   } else {
-    cb(new ApiError(400, `Unsupported file type: ${ext}. Allowed: ${allowedExtensions.join(", ")}`));
+    cb(new ApiError(400, `Unsupported file type: ${ext}. Allowed: ${ALLOWED_UPLOAD_EXTENSIONS.join(", ")}`));
   }
 };
 

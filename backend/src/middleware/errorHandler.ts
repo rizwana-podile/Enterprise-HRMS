@@ -58,6 +58,43 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
     return;
   }
 
+  // Malformed JSON request body
+  if (err instanceof SyntaxError && (err as any).status === 400 && "body" in err) {
+    res.status(400).json({
+      success: false,
+      error: {
+        message: "Invalid JSON payload in request body",
+        statusCode: 400,
+      },
+    });
+    return;
+  }
+
+  // Mongoose invalid ObjectId / CastError
+  if (err.name === "CastError") {
+    res.status(400).json({
+      success: false,
+      error: {
+        message: `Invalid value for ${err.path || "identifier"}`,
+        statusCode: 400,
+      },
+    });
+    return;
+  }
+
+  // Multer upload errors
+  if (err.name === "MulterError") {
+    const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    res.status(statusCode).json({
+      success: false,
+      error: {
+        message: err.message || "File upload error",
+        statusCode,
+      },
+    });
+    return;
+  }
+
   // Mongoose duplicate key error
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern || {})[0] || "field";
