@@ -19,13 +19,24 @@ export interface PunchCalculationResult {
   status: "PRESENT" | "HALF_DAY" | "ABSENT";
 }
 
+function parseShiftTime(timeStr: string): [number, number] {
+  const parts = String(timeStr || "").split(":").map(Number);
+  if (parts.length !== 2 || !Number.isInteger(parts[0]) || !Number.isInteger(parts[1]) || parts[0] < 0 || parts[0] > 23 || parts[1] < 0 || parts[1] > 59) {
+    throw new Error(`Invalid shift time format '${timeStr}'. Expected HH:MM`);
+  }
+  return [parts[0], parts[1]];
+}
+
 export class AttendanceEngine {
   public static calculate(input: PunchCalculationInput): PunchCalculationResult {
     const checkIn = new Date(input.checkIn);
-    const graceMinutes = input.graceMinutes ?? 15;
-    const expectedHours = input.expectedWorkHours ?? 8;
+    if (Number.isNaN(checkIn.getTime())) {
+      throw new Error("Invalid checkIn timestamp");
+    }
+    const graceMinutes = Math.max(0, input.graceMinutes ?? 15);
+    const expectedHours = Math.max(1, input.expectedWorkHours ?? 8);
 
-    const [startH, startM] = input.shiftStartTime.split(":").map(Number);
+    const [startH, startM] = parseShiftTime(input.shiftStartTime);
     const shiftStart = new Date(checkIn);
     shiftStart.setHours(startH, startM, 0, 0);
 
@@ -53,10 +64,17 @@ export class AttendanceEngine {
     }
 
     const checkOut = new Date(input.checkOut);
+    if (Number.isNaN(checkOut.getTime())) {
+      throw new Error("Invalid checkOut timestamp");
+    }
+    if (checkOut.getTime() < checkIn.getTime()) {
+      throw new Error("checkOut timestamp cannot be earlier than checkIn");
+    }
+
     const totalMinutes = Math.max(0, Math.round((checkOut.getTime() - checkIn.getTime()) / (1000 * 60)));
     const totalHours = parseFloat((totalMinutes / 60).toFixed(2));
 
-    const [endH, endM] = input.shiftEndTime.split(":").map(Number);
+    const [endH, endM] = parseShiftTime(input.shiftEndTime);
     const shiftEnd = new Date(checkIn);
     shiftEnd.setHours(endH, endM, 0, 0);
 
@@ -76,7 +94,9 @@ export class AttendanceEngine {
     }
 
     let status: "PRESENT" | "HALF_DAY" | "ABSENT" = "PRESENT";
-    if (totalHours >= 4 && totalHours < expectedHours - 1) {
+    if (totalHours < 4) {
+      status = "ABSENT";
+    } else if (totalHours < expectedHours - 1) {
       status = "HALF_DAY";
     }
 
