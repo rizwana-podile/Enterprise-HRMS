@@ -1,0 +1,57 @@
+import { ExpenseClaim, IExpenseClaim } from "../models/index.js";
+import { ApiError } from "../middleware/errorHandler.js";
+
+export class ExpenseService {
+  public static async getClaims(orgId: string, filters: any): Promise<IExpenseClaim[]> {
+    const query: any = { organizationId: orgId };
+    if (filters.employeeId) query.employeeId = filters.employeeId;
+    if (filters.status) query.status = filters.status;
+    return ExpenseClaim.find(query).populate("employeeId managerId financeId").sort({ expenseDate: -1 });
+  }
+
+  public static async createClaim(data: Partial<IExpenseClaim>): Promise<IExpenseClaim> {
+    const count = await ExpenseClaim.countDocuments({ organizationId: data.organizationId });
+    const claimCode = `EXP-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+    return ExpenseClaim.create({ ...data, claimCode, status: "SUBMITTED" });
+  }
+
+  public static async approveByManager(claimId: string, managerId: string, comments?: string): Promise<IExpenseClaim> {
+    const claim = await ExpenseClaim.findById(claimId);
+    if (!claim) throw ApiError.notFound("Expense claim not found");
+    claim.status = "MANAGER_APPROVED";
+    claim.managerId = managerId as any;
+    claim.managerApprovedAt = new Date();
+    claim.managerComments = comments;
+    await claim.save();
+    return claim;
+  }
+
+  public static async approveByFinance(claimId: string, financeId: string, comments?: string): Promise<IExpenseClaim> {
+    const claim = await ExpenseClaim.findById(claimId);
+    if (!claim) throw ApiError.notFound("Expense claim not found");
+    claim.status = "FINANCE_APPROVED";
+    claim.financeId = financeId as any;
+    claim.financeApprovedAt = new Date();
+    claim.financeComments = comments;
+    await claim.save();
+    return claim;
+  }
+
+  public static async markReimbursed(claimId: string): Promise<IExpenseClaim> {
+    const claim = await ExpenseClaim.findById(claimId);
+    if (!claim) throw ApiError.notFound("Expense claim not found");
+    claim.status = "REIMBURSED";
+    claim.reimbursedAt = new Date();
+    await claim.save();
+    return claim;
+  }
+
+  public static async reject(claimId: string, reason: string): Promise<IExpenseClaim> {
+    const claim = await ExpenseClaim.findById(claimId);
+    if (!claim) throw ApiError.notFound("Expense claim not found");
+    claim.status = "REJECTED";
+    claim.rejectionReason = reason;
+    await claim.save();
+    return claim;
+  }
+}
