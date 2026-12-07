@@ -37,16 +37,22 @@ export interface PayrollCalculationResult {
   };
 }
 
+function nonNegFinite(val: unknown, fallback = 0): number {
+  const num = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, num);
+}
+
 export class PayrollEngine {
   public static calculate(input: SalaryComponentsInput): PayrollCalculationResult {
-    const basic = Math.max(0, input.basicSalary);
-    const hraRate = input.hraPercentage ?? 40;
-    const specialRate = input.specialAllowancePercentage ?? 15;
+    const basic = nonNegFinite(input.basicSalary, 0);
+    const hraRate = nonNegFinite(input.hraPercentage, 40);
+    const specialRate = nonNegFinite(input.specialAllowancePercentage, 15);
 
     const hra = Math.round((basic * hraRate) / 100);
     const specialAllowance = Math.round((basic * specialRate) / 100);
-    const conveyance = Math.max(0, input.conveyance ?? 1600);
-    const medicalAllowance = Math.max(0, input.medicalAllowance ?? 1250);
+    const conveyance = nonNegFinite(input.conveyance, 1600);
+    const medicalAllowance = nonNegFinite(input.medicalAllowance, 1250);
 
     let otherAllowancesTotal = 0;
     const earningsBreakdown: { name: string; amount: number }[] = [
@@ -59,18 +65,19 @@ export class PayrollEngine {
 
     if (input.customAllowances && input.customAllowances.length > 0) {
       for (const item of input.customAllowances) {
-        otherAllowancesTotal += Math.max(0, item.amount);
-        earningsBreakdown.push({ name: item.name, amount: Math.max(0, item.amount) });
+        const amt = nonNegFinite(item.amount, 0);
+        otherAllowancesTotal += amt;
+        earningsBreakdown.push({ name: item.name, amount: amt });
       }
     }
 
-    const bonus = Math.max(0, input.bonus ?? 0);
+    const bonus = nonNegFinite(input.bonus, 0);
     if (bonus > 0) {
       earningsBreakdown.push({ name: "Performance Bonus", amount: bonus });
     }
 
-    const overtimeHours = Math.max(0, input.overtimeHours ?? 0);
-    const overtimeRate = Math.max(0, input.overtimeHourlyRate ?? 0);
+    const overtimeHours = nonNegFinite(input.overtimeHours, 0);
+    const overtimeRate = nonNegFinite(input.overtimeHourlyRate, 0);
     const overtimePay = Math.round(overtimeHours * overtimeRate);
     if (overtimePay > 0) {
       earningsBreakdown.push({ name: `Overtime (${overtimeHours} hrs)`, amount: overtimePay });
@@ -88,9 +95,9 @@ export class PayrollEngine {
     // Professional Tax (standard slab approx 200/mo)
     const pt = grossSalary > 15000 ? 200 : grossSalary > 10000 ? 150 : 0;
 
-    // Loss of Pay (LOP)
-    const workingDays = Math.max(1, input.totalWorkingDaysInMonth ?? 30);
-    const unpaidDays = Math.max(0, input.unpaidDays ?? 0);
+    // Loss of Pay (LOP) clamped to working days in month
+    const workingDays = Math.max(1, nonNegFinite(input.totalWorkingDaysInMonth, 30));
+    const unpaidDays = Math.min(workingDays, nonNegFinite(input.unpaidDays, 0));
     const dailyRate = grossSalary / workingDays;
     const lossOfPayDeduction = Math.round(dailyRate * unpaidDays);
 
@@ -123,8 +130,9 @@ export class PayrollEngine {
 
     if (input.customDeductions && input.customDeductions.length > 0) {
       for (const item of input.customDeductions) {
-        otherDeductionsTotal += Math.max(0, item.amount);
-        deductionsBreakdown.push({ name: item.name, amount: Math.max(0, item.amount) });
+        const amt = nonNegFinite(item.amount, 0);
+        otherDeductionsTotal += amt;
+        deductionsBreakdown.push({ name: item.name, amount: amt });
       }
     }
 
