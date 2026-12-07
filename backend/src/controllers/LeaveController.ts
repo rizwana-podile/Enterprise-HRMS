@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { LeaveService } from "../services/LeaveService.js";
 import { Employee, LeaveType } from "../models/index.js";
+import { ApiError } from "../middleware/errorHandler.js";
 
 export class LeaveController {
   public static async getLeaveTypes(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -78,8 +79,8 @@ export class LeaveController {
 
       const leave = await LeaveService.applyLeave({
         ...req.body,
-        leaveTypeId,
-        employeeId: employeeId!,
+        leaveTypeId: leaveTypeId || "",
+        employeeId: employeeId || "",
         organizationId: orgId,
       });
       res.status(201).json({ success: true, data: leave });
