@@ -43,11 +43,14 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow all local development origins or no origin (curl/mobile/tools)
-      if (!origin || origin.includes("localhost") || origin.includes("127.0.0.1")) {
+      const allowed = (process.env.CORS_ORIGINS || Config.clientUrl)
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean);
+      if (!origin || allowed.includes("*") || allowed.includes(origin) || (Config.nodeEnv !== "production" && (origin.includes("localhost") || origin.includes("127.0.0.1")))) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(new Error(`Origin ${origin} not allowed by CORS policy`));
       }
     },
     credentials: true,
@@ -56,8 +59,8 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: "15mb" }));
-app.use(express.urlencoded({ extended: true, limit: "15mb" }));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // Serve static uploads
 app.use("/uploads", express.static(path.resolve(__dirname, "../../uploads")));
