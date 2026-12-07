@@ -411,3 +411,12 @@ Run `npm run seed --workspace=backend`. This cleans existing collections and rep
 **Proprietary & Confidential**
 Copyright (c) 2026 ACME Global Technologies Inc. All Rights Reserved.
 Unauthorized copying, reverse engineering, or distribution of this software via any medium is strictly prohibited.
+
+---
+
+## Unit Testing (No External DB Required)
+
+```bash
+npm run lint --workspace=backend
+npx --workspace=backend vitest run tests/attendance.test.ts tests/payroll.test.ts
+```
