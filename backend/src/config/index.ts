@@ -3,16 +3,39 @@ import path from "path";
 
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
+const DEV_ACCESS_FALLBACK = "enterprise_hrms_super_secure_jwt_secret_key_2026";
+const DEV_REFRESH_FALLBACK = "enterprise_hrms_super_secure_refresh_secret_key_2026";
+
+export function resolveJwtSecret(env: NodeJS.ProcessEnv = process.env, type: "access" | "refresh" = "access"): string {
+  const keyName = type === "access" ? "JWT_SECRET" : "JWT_REFRESH_SECRET";
+  const devFallback = type === "access" ? DEV_ACCESS_FALLBACK : DEV_REFRESH_FALLBACK;
+  const configured = env[keyName];
+  if (env.NODE_ENV === "production") {
+    if (!configured || configured === devFallback) {
+      throw new Error(`${keyName} must be explicitly configured in production`);
+    }
+    return configured;
+  }
+  return configured || devFallback;
+}
+
+const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+const corsOrigins = (process.env.CORS_ORIGINS || clientUrl)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 export const Config = {
   port: parseInt(process.env.PORT || "5000", 10),
   nodeEnv: process.env.NODE_ENV || "development",
   apiPrefix: process.env.API_PREFIX || "/api",
-  clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
+  clientUrl,
+  corsOrigins,
   mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/enterprise_hrms",
   jwt: {
-    secret: process.env.JWT_SECRET || "enterprise_hrms_super_secure_jwt_secret_key_2026",
+    secret: resolveJwtSecret(process.env, "access"),
     expiresIn: process.env.JWT_EXPIRES_IN || "15m",
-    refreshSecret: process.env.JWT_REFRESH_SECRET || "enterprise_hrms_super_secure_refresh_secret_key_2026",
+    refreshSecret: resolveJwtSecret(process.env, "refresh"),
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
   },
   bcrypt: {
