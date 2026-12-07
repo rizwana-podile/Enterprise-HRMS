@@ -45,4 +45,53 @@ describe("Attendance Engine Calculation Tests", () => {
     expect(result.overtimeMinutes).toBe(150); // 2.5 hrs = 150 mins
     expect(result.status).toBe("PRESENT");
   });
+
+  it("should classify short punches as HALF_DAY or ABSENT and detect early departure", () => {
+    const halfDay = AttendanceEngine.calculate({
+      checkIn: new Date(2026, 2, 10, 9, 0, 0),
+      checkOut: new Date(2026, 2, 10, 13, 30, 0),
+      shiftStartTime: "09:00",
+      shiftEndTime: "18:00",
+      expectedWorkHours: 8,
+    });
+    expect(halfDay.status).toBe("HALF_DAY");
+    expect(halfDay.isEarlyDeparture).toBe(true);
+    expect(halfDay.earlyDepartureMinutes).toBe(270);
+
+    const absent = AttendanceEngine.calculate({
+      checkIn: new Date(2026, 2, 10, 9, 0, 0),
+      checkOut: new Date(2026, 2, 10, 10, 0, 0),
+      shiftStartTime: "09:00",
+      shiftEndTime: "18:00",
+      expectedWorkHours: 8,
+    });
+    expect(absent.status).toBe("ABSENT");
+  });
+
+  it("should reject invalid timestamps, reversed checkOut, and malformed shift times", () => {
+    expect(() =>
+      AttendanceEngine.calculate({
+        checkIn: new Date("invalid"),
+        shiftStartTime: "09:00",
+        shiftEndTime: "18:00",
+      })
+    ).toThrow(/Invalid checkIn/);
+
+    expect(() =>
+      AttendanceEngine.calculate({
+        checkIn: new Date(2026, 2, 10, 10, 0, 0),
+        checkOut: new Date(2026, 2, 10, 9, 0, 0),
+        shiftStartTime: "09:00",
+        shiftEndTime: "18:00",
+      })
+    ).toThrow(/earlier than checkIn/);
+
+    expect(() =>
+      AttendanceEngine.calculate({
+        checkIn: new Date(2026, 2, 10, 9, 0, 0),
+        shiftStartTime: "25:99",
+        shiftEndTime: "18:00",
+      })
+    ).toThrow(/Invalid shift time/);
+  });
 });
