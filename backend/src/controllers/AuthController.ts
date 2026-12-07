@@ -6,8 +6,14 @@ export class AuthController {
   public static async register(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { email, password, role, organizationId, employeeId } = req.body;
-      if (!email || !password || !role) {
-        throw ApiError.badRequest("Email, password, and role are required");
+      if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw ApiError.badRequest("A valid email address is required");
+      }
+      if (!password || typeof password !== "string" || password.length < 8) {
+        throw ApiError.badRequest("Password must be at least 8 characters");
+      }
+      if (!role) {
+        throw ApiError.badRequest("Role is required");
       }
       const result = await AuthService.register({ email, password, role, organizationId, employeeId });
       res.status(201).json({ success: true, data: result });
