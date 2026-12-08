@@ -22,9 +22,13 @@ export class AssetService {
   }
 
   public static async assignAsset(assetId: string, employeeId: string, orgId: string, condition = "NEW"): Promise<IAssetAssignment> {
+    if (!employeeId) throw ApiError.badRequest("Employee ID is required");
     const asset = await Asset.findOne({ _id: assetId, organizationId: orgId });
     if (!asset) throw ApiError.notFound("Asset not found");
     if (asset.status === "ASSIGNED") throw ApiError.badRequest("Asset is already assigned");
+    if (asset.status !== "AVAILABLE") {
+      throw ApiError.badRequest(`Cannot assign asset in '${asset.status}' status`);
+    }
 
     asset.status = "ASSIGNED";
     asset.currentEmployeeId = employeeId as any;
@@ -40,9 +44,14 @@ export class AssetService {
     });
   }
 
-  public static async returnAsset(assetId: string, returnCondition = "GOOD", notes?: string): Promise<IAsset> {
-    const asset = await Asset.findById(assetId);
+  public static async returnAsset(assetId: string, returnCondition = "GOOD", notes?: string, orgId?: string): Promise<IAsset> {
+    const query: any = { _id: assetId };
+    if (orgId) query.organizationId = orgId;
+    const asset = await Asset.findOne(query);
     if (!asset) throw ApiError.notFound("Asset not found");
+    if (asset.status !== "ASSIGNED") {
+      throw ApiError.badRequest(`Asset is not currently assigned (status: ${asset.status})`);
+    }
 
     asset.status = "AVAILABLE";
     asset.currentEmployeeId = undefined;
