@@ -1,4 +1,4 @@
-import { Onboarding, IOnboarding, Employee } from "../models/index.js";
+import { Onboarding, IOnboarding } from "../models/index.js";
 import { ApiError } from "../middleware/errorHandler.js";
 
 export class OnboardingService {
@@ -29,30 +29,35 @@ export class OnboardingService {
 
     return Onboarding.create({
       ...data,
-      checklist: data.checklist && data.checklist.length > 0 ? data.checklist : defaultChecklist,
+      checklist: Array.isArray(data.checklist) && data.checklist.length > 0 ? data.checklist : defaultChecklist,
       completionPercentage: 0,
       status: "IN_PROGRESS",
     });
   }
 
-  public static async toggleChecklistItem(onboardingId: string, itemId: string, isCompleted: boolean, completedBy?: string): Promise<IOnboarding> {
-    const ob = await Onboarding.findById(onboardingId);
+  public static async toggleChecklistItem(
+    onboardingId: string,
+    itemId: string,
+    isCompleted: boolean,
+    completedBy?: string,
+    orgId?: string
+  ): Promise<IOnboarding> {
+    const query: any = { _id: onboardingId };
+    if (orgId) query.organizationId = orgId;
+    const ob = await Onboarding.findOne(query);
     if (!ob) throw ApiError.notFound("Onboarding record not found");
 
-    const item = ob.checklist.find(c => c.id === itemId);
+    const checklist = Array.isArray(ob.checklist) ? ob.checklist : [];
+    const item = checklist.find(c => c.id === itemId);
     if (!item) throw ApiError.notFound("Checklist item not found");
 
-    item.isCompleted = isCompleted;
-    item.completedAt = isCompleted ? new Date() : undefined;
+    item.isCompleted = Boolean(isCompleted);
+    item.completedAt = item.isCompleted ? new Date() : undefined;
     if (completedBy) item.completedBy = completedBy as any;
 
-    const completedCount = ob.checklist.filter(c => c.isCompleted).length;
-    ob.completionPercentage = Math.round((completedCount / ob.checklist.length) * 100);
-    if (ob.completionPercentage === 100) {
-      ob.status = "COMPLETED";
-    } else {
-      ob.status = "IN_PROGRESS";
-    }
+    const completedCount = checklist.filter(c => c.isCompleted).length;
+    ob.completionPercentage = checklist.length > 0 ? Math.round((completedCount / checklist.length) * 100) : 0;
+    ob.status = ob.completionPercentage === 100 ? "COMPLETED" : "IN_PROGRESS";
 
     await ob.save();
     return ob;
