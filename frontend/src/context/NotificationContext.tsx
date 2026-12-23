@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
 
 export type ToastType = "success" | "error" | "warning" | "info";
@@ -21,6 +21,13 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const seqRef = useRef(0);
+  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  useEffect(() => () => {
+    timersRef.current.forEach((t) => clearTimeout(t));
+    timersRef.current.clear();
+  }, []);
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -28,11 +35,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const showToast = useCallback(
     (type: ToastType, message: string) => {
-      const id = Math.random().toString(36).substring(2, 9);
+      seqRef.current += 1;
+      const id = `${Date.now()}-${seqRef.current}`;
       setToasts((prev) => [...prev, { id, type, message }]);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        timersRef.current.delete(timer);
         removeToast(id);
       }, 4000);
+      timersRef.current.add(timer);
     },
     [removeToast]
   );
