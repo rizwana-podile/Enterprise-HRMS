@@ -5,7 +5,7 @@ class ApiClient {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    const token = localStorage.getItem("accessToken");
+    const token = (() => { try { return localStorage.getItem("accessToken"); } catch { return null; } })();
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
     }
