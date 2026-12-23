@@ -13,12 +13,15 @@ declare global {
 
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    const authHeader = req.headers?.authorization;
+    if (typeof authHeader !== "string") {
       throw ApiError.unauthorized("Authentication token is missing or malformed");
     }
-
-    const token = authHeader.split(" ")[1];
+    const parts = authHeader.trim().split(/\s+/);
+    if (parts.length !== 2 || parts[0].toLowerCase() !== "bearer" || !parts[1]) {
+      throw ApiError.unauthorized("Authentication token is missing or malformed");
+    }
+    const token = parts[1];
     const payload = verifyAccessToken(token);
 
     // Verify user is active in DB
