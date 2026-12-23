@@ -48,6 +48,9 @@ export const Modal: React.FC<ModalProps> = ({
       <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onClick={onClose} />
       <div className="flex min-h-full items-center justify-center p-4 text-center">
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
           className={`w-full ${maxWidthClasses[maxWidth]} transform overflow-hidden rounded-2xl bg-white p-6 text-left align-middle shadow-2xl transition-all border border-slate-200/80 relative z-10`}
         >
           <div className="flex items-start justify-between border-b border-slate-100 pb-4 mb-4">
@@ -56,6 +59,8 @@ export const Modal: React.FC<ModalProps> = ({
               {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
             </div>
             <button
+              type="button"
+              aria-label="Close modal"
               onClick={onClose}
               className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
             >
