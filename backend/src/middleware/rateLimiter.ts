@@ -17,9 +17,10 @@ export const globalRateLimiter = rateLimit({
 
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 50, // 50 attempts per 15 min
+  max: 20, // 20 attempts per 15 min
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
   message: {
     success: false,
     error: {
