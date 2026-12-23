@@ -42,7 +42,8 @@ export class ApiError extends Error {
 }
 
 export function errorHandler(err: any, req: Request, res: Response, next: NextFunction): void {
-  Logger.error(`[${req.method}] ${req.url} - Error: ${err.message}`, {
+  const safeErr = err && typeof err === "object" ? err : { message: String(err || "Internal Server Error") };
+  Logger.error(`[${req.method}] ${req.url} - Error: ${safeErr.message}`, {
     stack: process.env.NODE_ENV !== "production" ? err.stack : undefined,
   });
 
