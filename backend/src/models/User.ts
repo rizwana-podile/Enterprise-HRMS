@@ -20,7 +20,7 @@ export interface IUser extends Document {
 const UserSchema = new Schema<IUser>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: Object.values(UserRole), default: UserRole.EMPLOYEE, required: true, index: true },
     status: { type: String, enum: ["ACTIVE", "INACTIVE", "SUSPENDED", "PENDING_ACTIVATION"], default: "ACTIVE", index: true },
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", index: true },
