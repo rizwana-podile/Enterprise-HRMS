@@ -18,7 +18,7 @@ const DepartmentSchema = new Schema<IDepartment>(
   {
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, index: true },
     branchId: { type: Schema.Types.ObjectId, ref: "Branch" },
-    name: { type: String, required: true, trim: true },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
     code: { type: String, required: true, uppercase: true, trim: true },
     description: { type: String },
     parentDepartmentId: { type: Schema.Types.ObjectId, ref: "Department" },
