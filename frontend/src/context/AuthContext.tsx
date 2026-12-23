@@ -20,12 +20,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem("accessToken"));
+  const safeGetItem = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+  const [token, setToken] = useState<string | null>(() => safeGetItem("accessToken"));
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const fetchCurrentUser = useCallback(async () => {
     try {
-      const storedToken = localStorage.getItem("accessToken");
+      const storedToken = safeGetItem("accessToken");
       if (!storedToken) {
         setIsLoading(false);
         return;
